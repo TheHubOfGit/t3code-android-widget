@@ -243,14 +243,18 @@ internal fun WidgetContent(
                 }
             }
         }
-        if (rows.size <= (if (banner != null) fit - 1 else fit)) {
+        val visible = (if (banner != null) fit - 1 else fit).coerceAtLeast(1)
+        if (rows.size <= visible) {
             // Everything fits: a plain column, so the transparent style can center it.
             rows.forEachIndexed { i, row ->
                 if (i > 0) Spacer(GlanceModifier.height(PILL_GAP))
                 Pill(row, snapshot.environmentId, serverUrl, row.workspaceRoot?.let { favicons[it] })
             }
         } else {
-            LazyColumn(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+            // Only as tall as the pills that fit whole, so the next one stays out of sight until scrolled to.
+            // The slack, well inside the gap, keeps pixel rounding from shaving the last pill.
+            val listHeight = PILL_HEIGHT * visible + PILL_GAP * (visible - 1) + 2.dp
+            LazyColumn(modifier = GlanceModifier.fillMaxWidth().height(listHeight)) {
                 // Stable ids keep the scroll position across refreshes.
                 itemsIndexed(rows, itemId = { _, row -> row.threadId.hashCode().toLong() }) { i, row ->
                     Column(modifier = GlanceModifier.fillMaxWidth()) {
