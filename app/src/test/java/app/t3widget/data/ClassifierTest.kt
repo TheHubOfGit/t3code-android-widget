@@ -19,10 +19,14 @@ class ClassifierTest {
     private val all by lazy { Classifier.build(snapshot, now, limit = 100) }
     private fun row(id: String) = all.rows.firstOrNull { it.threadId == id }
 
-    @Test fun `widget shows three rows - needs-you pinned first, oldest request first`() {
-        val rows = Classifier.build(snapshot, now).rows
+    @Test fun `needs-you pinned first, oldest request first`() {
+        val rows = Classifier.build(snapshot, now, limit = 3).rows
         assertEquals(3, rows.size)
         assertEquals(listOf("t-perm-old", "t-perm-new", "t-weird-kind"), rows.map { it.threadId })
+    }
+
+    @Test fun `default cap covers the largest thread count setting`() {
+        assertEquals(Classifier.THREAD_COUNTS.max(), Classifier.build(snapshot, now).rows.size)
     }
 
     @Test fun `after needs-you, the rest are newest first regardless of state`() {
@@ -38,7 +42,7 @@ class ClassifierTest {
 
     @Test fun `with nothing waiting, the latest three are shown`() {
         val quiet = snapshot.copy(threads = snapshot.threads.map { it.copy(pendingRuntimeRequest = null) })
-        val rows = Classifier.build(quiet, now).rows.map { it.threadId }
+        val rows = Classifier.build(quiet, now, limit = 3).rows.map { it.threadId }
         assertEquals(listOf("t-perm-new", "t-run", "t-async-q"), rows)
     }
 
@@ -137,11 +141,11 @@ class ClassifierTest {
         }
     }
 
-    @Test fun `real recorded snapshot parses and yields three rows`() {
+    @Test fun `real recorded snapshot parses and yields rows`() {
         val snap = load("shell_real.json")
         assertEquals(2, snap.schemaVersion)
         val result = Classifier.build(snap, Instant.parse("2026-11-25T12:48:00Z"))
-        assertEquals(3, result.rows.size)
+        assertEquals(minOf(Classifier.MAX_ROWS, snap.threads.count { !Classifier.isHidden(it, Instant.parse("2026-11-25T12:48:00Z")) }), result.rows.size)
         assertTrue(result.counts.running >= 1)
         assertTrue(result.rows.all { it.projectTitle.isNotEmpty() && it.icon != null })
     }

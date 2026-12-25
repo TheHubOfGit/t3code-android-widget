@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.lifecycleScope
+import app.t3widget.data.Classifier
 import app.t3widget.data.SettingsStore
 import app.t3widget.data.WidgetStyle
 import app.t3widget.settings.SettingsActivity
@@ -74,15 +75,15 @@ class WidgetConfigActivity : ComponentActivity() {
             ConfigTheme {
                 ConfigScreen(
                     appWidgetId = appWidgetId,
-                    onDone = { style -> save(style) },
+                    onDone = ::save,
                 )
             }
         }
     }
 
-    private fun save(style: WidgetStyle) {
+    private fun save(style: WidgetStyle, threadCount: Int) {
         lifecycleScope.launch {
-            SettingsStore(applicationContext).setWidgetStyle(appWidgetId, style)
+            SettingsStore(applicationContext).setWidgetOptions(appWidgetId, style, threadCount)
             val glanceId = runCatching { GlanceAppWidgetManager(applicationContext).getGlanceIdBy(appWidgetId) }.getOrNull()
             if (glanceId != null) T3StatusWidget().update(applicationContext, glanceId)
             ShellSyncWorker.schedulePeriodic(applicationContext)
@@ -107,15 +108,17 @@ private fun ConfigTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun ConfigScreen(appWidgetId: Int, onDone: (WidgetStyle) -> Unit) {
+private fun ConfigScreen(appWidgetId: Int, onDone: (WidgetStyle, Int) -> Unit) {
     val context = LocalContext.current
     val settings = remember { SettingsStore(context.applicationContext) }
     val scope = rememberCoroutineScope()
     var style by remember { mutableStateOf(WidgetStyle.CARD) }
+    var threadCount by remember { mutableStateOf(Classifier.DEFAULT_THREAD_COUNT) }
     var configured by remember { mutableStateOf(true) }
 
     LaunchedEffect(appWidgetId) {
         style = settings.widgetStyle(appWidgetId).first()
+        threadCount = settings.threadCount(appWidgetId).first()
         configured = settings.load() != null
     }
 
@@ -128,19 +131,32 @@ private fun ConfigScreen(appWidgetId: Int, onDone: (WidgetStyle) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Widget style", style = MaterialTheme.typography.headlineSmall)
-        StyleOption(
+        ConfigOption(
             selected = style == WidgetStyle.CARD,
             title = "Card",
             body = "Background, title, last-update time and a refresh button.",
             onClick = { style = WidgetStyle.CARD },
         )
-        StyleOption(
+        ConfigOption(
             selected = style == WidgetStyle.TRANSPARENT,
             title = "Transparent",
             body = "Just the conversation pills over your wallpaper. It still refreshes every 15 minutes; " +
                 "open the T3 Widget app to refresh sooner.",
             onClick = { style = WidgetStyle.TRANSPARENT },
         )
+        Text("Threads to show", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Threads waiting on you come first. Scroll the widget to see any that don't fit.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Classifier.THREAD_COUNTS.forEach { count ->
+            ConfigOption(
+                selected = threadCount == count,
+                title = "Latest $count",
+                body = null,
+                onClick = { threadCount = count },
+            )
+        }
         if (!configured) {
             Text(
                 "No server set up yet — the widget will ask you to add one.",
@@ -149,7 +165,7 @@ private fun ConfigScreen(appWidgetId: Int, onDone: (WidgetStyle) -> Unit) {
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { onDone(style) }) { Text("Done") }
+            Button(onClick = { onDone(style, threadCount) }) { Text("Done") }
             OutlinedButton(onClick = {
                 scope.launch {
                     context.startActivity(Intent(context, SettingsActivity::class.java))
@@ -160,7 +176,7 @@ private fun ConfigScreen(appWidgetId: Int, onDone: (WidgetStyle) -> Unit) {
 }
 
 @Composable
-private fun StyleOption(selected: Boolean, title: String, body: String, onClick: () -> Unit) {
+private fun ConfigOption(selected: Boolean, title: String, body: String?, onClick: () -> Unit) {
     val shape = RoundedCornerShape(20.dp)
     Surface(
         shape = shape,
@@ -174,7 +190,7 @@ private fun StyleOption(selected: Boolean, title: String, body: String, onClick:
             RadioButton(selected = selected, onClick = null)
             Column(modifier = Modifier.padding(start = 12.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(body, style = MaterialTheme.typography.bodyMedium)
+                if (body != null) Text(body, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

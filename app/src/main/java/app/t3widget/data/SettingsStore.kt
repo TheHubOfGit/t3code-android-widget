@@ -61,7 +61,7 @@ class SettingsStore(private val context: Context) {
         }
     }
 
-    /** Forgets the server and token; widget styles are kept. */
+    /** Forgets the server and token; per-widget options are kept. */
     suspend fun clear() {
         store.edit {
             it.remove(KEY_URL)
@@ -73,8 +73,14 @@ class SettingsStore(private val context: Context) {
         if (appWidgetId.toString() in it[KEY_TRANSPARENT_IDS].orEmpty()) WidgetStyle.TRANSPARENT else WidgetStyle.CARD
     }
 
-    suspend fun setWidgetStyle(appWidgetId: Int, style: WidgetStyle) {
+    /** How many threads this widget lists; one of [Classifier.THREAD_COUNTS]. */
+    fun threadCount(appWidgetId: Int): Flow<Int> = store.data.map {
+        it[threadCountKey(appWidgetId)] ?: Classifier.DEFAULT_THREAD_COUNT
+    }
+
+    suspend fun setWidgetOptions(appWidgetId: Int, style: WidgetStyle, threadCount: Int) {
         store.edit {
+            it[threadCountKey(appWidgetId)] = threadCount
             val ids = it[KEY_TRANSPARENT_IDS].orEmpty()
             it[KEY_TRANSPARENT_IDS] =
                 if (style == WidgetStyle.TRANSPARENT) ids + appWidgetId.toString() else ids - appWidgetId.toString()
@@ -84,6 +90,7 @@ class SettingsStore(private val context: Context) {
     suspend fun forgetWidgets(appWidgetIds: IntArray) {
         store.edit {
             it[KEY_TRANSPARENT_IDS] = it[KEY_TRANSPARENT_IDS].orEmpty() - appWidgetIds.map(Int::toString).toSet()
+            appWidgetIds.forEach { id -> it.remove(threadCountKey(id)) }
         }
     }
 
@@ -99,6 +106,8 @@ class SettingsStore(private val context: Context) {
         val KEY_TOKEN = stringPreferencesKey("token_sealed")
         val KEY_TRANSPARENT_IDS = stringSetPreferencesKey("transparent_widget_ids")
         val KEY_PREVIEW_VERSION = intPreferencesKey("previews_published_for")
+
+        fun threadCountKey(appWidgetId: Int) = intPreferencesKey("thread_count_$appWidgetId")
     }
 }
 

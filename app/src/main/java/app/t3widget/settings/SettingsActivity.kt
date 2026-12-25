@@ -154,7 +154,7 @@ private fun SettingsScreen(onDone: () -> Unit) {
         Text("T3 Code widget", style = MaterialTheme.typography.headlineSmall)
         Text(
             "Shows running threads and requests waiting on you from your T3 Code server. " +
-                "Long-press the widget and tap its settings to switch between card and transparent styles. " +
+                "Long-press the widget and tap its settings to change its style or show the latest 5 or 10 threads. " +
                 "Expose the server with `t3 serve --tailscale-serve` (or `--lan` on home Wi-Fi), " +
                 "then issue a read-only token on that computer:",
             style = MaterialTheme.typography.bodyMedium,

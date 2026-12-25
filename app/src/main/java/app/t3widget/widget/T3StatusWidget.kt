@@ -28,6 +28,8 @@ import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.lazy.LazyColumn
+import androidx.glance.appwidget.lazy.itemsIndexed
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.color.ColorProvider
@@ -69,7 +71,8 @@ import java.time.Duration
 import java.time.Instant
 
 /**
- * "State pills" design (M3 Expressive): up to three full-width pills tinted by thread state.
+ * "State pills" design (M3 Expressive): full-width pills tinted by thread state, scrolling when
+ * the chosen number of threads (5 or 10) does not fit.
  * Each leads with the project's icon inside a shape whose silhouette encodes the state.
  */
 class T3StatusWidget : GlanceAppWidget() {
@@ -85,13 +88,17 @@ class T3StatusWidget : GlanceAppWidget() {
         }.toMap()
         val initial = withFavicons(repo.current())
         val content = repo.snapshot.map { withFavicons(it) }.flowOn(Dispatchers.IO)
-        val styleFlow = settings.widgetStyle(GlanceAppWidgetManager(context).getAppWidgetId(id))
+        val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
+        val styleFlow = settings.widgetStyle(appWidgetId)
         val initialStyle = styleFlow.first()
+        val countFlow = settings.threadCount(appWidgetId)
+        val initialCount = countFlow.first()
         provideContent {
             val state by content.collectAsState(initial = initial)
             val style by styleFlow.collectAsState(initial = initialStyle)
+            val threadCount by countFlow.collectAsState(initial = initialCount)
             GlanceTheme {
-                WidgetContent(state.first, serverUrl, style, state.second)
+                WidgetContent(state.first, serverUrl, style, threadCount, state.second)
             }
         }
     }
@@ -196,13 +203,14 @@ internal fun WidgetContent(
     snapshot: WidgetSnapshot,
     serverUrl: String?,
     style: WidgetStyle,
+    threadCount: Int = Classifier.DEFAULT_THREAD_COUNT,
     favicons: Map<String, Bitmap> = emptyMap(),
 ) {
     val transparent = style == WidgetStyle.TRANSPARENT
     val size = LocalSize.current
     val chrome = if (transparent) 0.dp else HEADER_HEIGHT + 24.dp
     val fit = (((size.height - chrome).value + PILL_GAP.value) / (PILL_HEIGHT.value + PILL_GAP.value)).toInt()
-        .coerceIn(1, Classifier.MAX_ROWS)
+        .coerceAtLeast(1)
 
     val container = if (transparent) {
         GlanceModifier.fillMaxSize().appWidgetBackground()
@@ -222,7 +230,7 @@ internal fun WidgetContent(
             StatusBanner(banner, snapshot.status, asPill = transparent)
             if (transparent) Spacer(GlanceModifier.height(PILL_GAP))
         }
-        val rows = snapshot.rows.take(if (banner != null) (fit - 1).coerceAtLeast(0) else fit)
+        val rows = snapshot.rows.take(threadCount)
         if (rows.isEmpty() && snapshot.status == SyncStatus.OK) {
             if (transparent) {
                 StatusBanner("All quiet — no threads yet", SyncStatus.OK, asPill = true)
@@ -235,9 +243,22 @@ internal fun WidgetContent(
                 }
             }
         }
-        rows.forEachIndexed { i, row ->
-            if (i > 0) Spacer(GlanceModifier.height(PILL_GAP))
-            Pill(row, snapshot.environmentId, serverUrl, row.workspaceRoot?.let { favicons[it] })
+        if (rows.size <= (if (banner != null) fit - 1 else fit)) {
+            // Everything fits: a plain column, so the transparent style can center it.
+            rows.forEachIndexed { i, row ->
+                if (i > 0) Spacer(GlanceModifier.height(PILL_GAP))
+                Pill(row, snapshot.environmentId, serverUrl, row.workspaceRoot?.let { favicons[it] })
+            }
+        } else {
+            LazyColumn(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+                // Stable ids keep the scroll position across refreshes.
+                itemsIndexed(rows, itemId = { _, row -> row.threadId.hashCode().toLong() }) { i, row ->
+                    Column(modifier = GlanceModifier.fillMaxWidth()) {
+                        if (i > 0) Spacer(GlanceModifier.height(PILL_GAP))
+                        Pill(row, snapshot.environmentId, serverUrl, row.workspaceRoot?.let { favicons[it] })
+                    }
+                }
+            }
         }
     }
 }

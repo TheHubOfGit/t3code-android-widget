@@ -51,8 +51,12 @@ object Classifier {
     private val RUNNING_STATUSES = setOf("preparing", "queued", "starting", "running")
     private val RUNNING_ACTIVITY = setOf("preparing", "starting", "running")
 
-    /** The widget shows this many threads. */
-    const val MAX_ROWS = 3
+    /** How many threads a widget can be set to show; it scrolls when they don't all fit. */
+    val THREAD_COUNTS = listOf(5, 10)
+    const val DEFAULT_THREAD_COUNT = 5
+
+    /** Rows kept in the cache: enough for the largest [THREAD_COUNTS] choice. */
+    const val MAX_ROWS = 10
 
     /** T3 Code's project icon palette; used to pick a stable color for projects without one. */
     /** Same order as T3 Code's `ProjectIconColor` literals; the auto color indexes into it. */

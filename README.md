@@ -10,7 +10,7 @@ A standalone Android home-screen widget that shows the live state of a T3 Code s
 It is a separate app: it never modifies T3 Code, so there is nothing to merge when T3 Code updates.
 It talks to the server's HTTP API over Tailscale (or LAN) using a scoped bearer token.
 
-**Status:** read-only widget in daily use (Material 3 Expressive pills, card or transparent style, tap opens the thread in the T3 Code app).
+**Status:** read-only widget in daily use (Material 3 Expressive pills, card or transparent style, scrolls through the latest 5 or 10 threads, tap opens the thread in the T3 Code app).
 
 ## Install
 

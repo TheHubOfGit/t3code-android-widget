@@ -52,10 +52,18 @@ def f(el, k, default="0"):
     return float(el.get(k, default))
 
 
+def expand_arc_flags(d: str) -> str:
+    """Write arcs as seven separate numbers. SVG allows "a2 2 0 0022 17"; Android's PathParser
+    throws on it, and one bad drawable makes the launcher reject the whole widget."""
+    num = r"\s*,?\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)"
+    arc = re.compile(num * 3 + r"\s*,?\s*([01])" * 2 + num * 2)
+    return re.sub(r"([aA])([^a-df-zA-DF-Z]*)", lambda m: m[1] + " ".join(" ".join(a) for a in arc.findall(m[2])), d)
+
+
 def element_to_path(el) -> str | None:
     tag = el.tag.split("}")[-1]
     if tag == "path":
-        return el.get("d")
+        return expand_arc_flags(el.get("d", ""))
     if tag == "circle":
         cx, cy, r = f(el, "cx"), f(el, "cy"), f(el, "r")
         return f"M{cx - r},{cy} a{r},{r} 0 1,0 {2 * r},0 a{r},{r} 0 1,0 {-2 * r},0"
