@@ -75,7 +75,18 @@ data class ThreadDto(
     val deletedAt: String? = null,
     val settledAt: String? = null,
     val snoozedUntil: String? = null,
+    val latestRunCompletedAt: String? = null,
+    val latestUserMessageAt: String? = null,
 ) {
+    /**
+     * When something last happened in the thread. Settling, by hand or automatic, sets [updatedAt] too but isn't
+     * activity, so a settled thread counts from its last run or message.
+     */
+    val activityAt: String?
+        get() = if (settledAt == null) updatedAt
+        else listOfNotNull(latestRunCompletedAt, latestUserMessageAt).maxOrNull()
+            ?: minOf(settledAt, updatedAt ?: settledAt)
+
     val lastErrorText: String?
         get() = when (val e = lastError) {
             null, JsonNull -> null

@@ -90,7 +90,7 @@ object Classifier {
     data class Result(val rows: List<ThreadRow>, val counts: Counts)
 
     /**
-     * Rows = threads waiting on the user (oldest request first), then the most recently updated
+     * Rows = threads waiting on the user (oldest request first), then the most recently active
      * of everything else, capped at [limit].
      */
     fun build(snapshot: ShellSnapshotDto, now: Instant = Instant.now(), limit: Int = MAX_ROWS): Result {
@@ -109,7 +109,7 @@ object Classifier {
 
         val (needsYou, rest) = classified.partition { it.second == ThreadState.NEEDS_YOU }
         val ordered = needsYou.sortedBy { it.first.pendingRuntimeRequest?.createdAt ?: "" } +
-            rest.sortedByDescending { it.first.updatedAt ?: "" }
+            rest.sortedByDescending { it.first.activityAt ?: "" }
 
         val rows = ordered.take(limit).map { (t, s) -> toRow(t, s, projects[t.projectId]) }
         return Result(rows, counts)
@@ -132,7 +132,7 @@ object Classifier {
             requestKind = request?.kind,
             requestId = request?.id,
             detail = detail?.take(160),
-            updatedAt = t.updatedAt,
+            updatedAt = t.activityAt,
             icon = projectIcon(project, t.projectId, projectTitle),
             workspaceRoot = project?.workspaceRoot?.takeIf { it.isNotBlank() },
         )

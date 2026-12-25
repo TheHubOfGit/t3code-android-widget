@@ -40,6 +40,26 @@ class ClassifierTest {
         )
     }
 
+    @Test fun `settling is not activity`() {
+        val threads = listOf(
+            ThreadDto(
+                id = "auto", updatedAt = "2026-12-25T15:09:29.662Z", settledAt = "2026-12-18T15:09:01.706Z",
+                latestRunCompletedAt = "2026-12-18T15:09:01.706Z", latestUserMessageAt = "2026-12-18T15:06:58.829Z",
+            ),
+            ThreadDto(
+                id = "by-hand", updatedAt = "2026-12-25T16:00:00.000Z", settledAt = "2026-12-25T16:00:00.000Z",
+                latestRunCompletedAt = "2026-12-21T19:46:50.259Z",
+            ),
+            ThreadDto(id = "never-ran", updatedAt = "2026-12-25T17:00:00.000Z", settledAt = "2026-12-20T00:00:00.000Z"),
+            ThreadDto(
+                id = "open", updatedAt = "2026-12-25T07:02:05.849Z", latestRunCompletedAt = "2026-12-25T07:02:05.839Z",
+            ),
+        )
+        val rows = Classifier.build(snapshot.copy(threads = threads), now).rows
+        assertEquals(listOf("open", "by-hand", "never-ran", "auto"), rows.map { it.threadId })
+        assertEquals("2026-12-18T15:09:01.706Z", rows.last().updatedAt)
+    }
+
     @Test fun `with nothing waiting, the latest three are shown`() {
         val quiet = snapshot.copy(threads = snapshot.threads.map { it.copy(pendingRuntimeRequest = null) })
         val rows = Classifier.build(quiet, now, limit = 3).rows.map { it.threadId }
